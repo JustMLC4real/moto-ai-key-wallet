@@ -12,7 +12,7 @@ Tested on the Motorola Edge 70 Pro (`merc`), Android 17, build A171WMH.44-25, wi
 | Press and hold, set to **Motorola Qira** | Qira | Qira (untouched) |
 | Double press | As set in Motorola's menu | Unchanged |
 
-The press and hold time is the one you set with the slider in Motorola's AI key settings (0.25 to 1 second).
+Press and hold is detected by Motorola's own code in the system, after a fixed 600 ms (`FwkMotoSingleKeyGestureDetector`, `sDefaultLongPressTimeout`). The module adds no timing of its own. The "Press and hold duration" slider in Motorola's AI key settings is not read by that code path, so it does not change when the pay screen opens.
 
 - **Unlocked:** the pay screen opens straight away.
 - **On the lock screen:** you get the normal unlock prompt once (fingerprint, face or PIN, no time pressure). The pay screen opens as soon as you are unlocked. Screen off, or 30 seconds without unlocking, cancels it.
