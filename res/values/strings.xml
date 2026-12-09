@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Moto AI Key Wallet</string>
+    <string name="description">Hold the Motorola AI key to open the Google Wallet pay screen. Set the AI key\'s press and hold action to \"No action\". Scope: System Framework.</string>
+    <string-array name="xposed_scope">
+        <item>android</item>
+    </string-array>
+</resources>
