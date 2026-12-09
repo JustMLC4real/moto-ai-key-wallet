@@ -29,6 +29,18 @@ public final class ChooseTargetTest {
             fail("WALLET_PAY_SCREEN does not point at Wallet's QUICKDRAW screen");
         }
 
+        // Hold duration: the slider's 250 to 1000 ms are used, nonsense is not.
+        for (long ms : new long[] {250, 500, 1000}) {
+            if (!Hook.HoldDuration.plausible(ms)) {
+                fail("slider value " + ms + " ms rejected");
+            }
+        }
+        for (long ms : new long[] {0, -1, 50, 60_000}) {
+            if (Hook.HoldDuration.plausible(ms)) {
+                fail("implausible hold duration " + ms + " ms accepted");
+            }
+        }
+
         if (failures > 0) {
             System.out.println(failures + " check(s) failed");
             System.exit(1);

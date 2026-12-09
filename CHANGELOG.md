@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1
+
+- The "Press and hold duration" slider in Motorola's AI key settings now sets how long to hold for the pay screen (0.25 to 1 second). Motorola's own AI key detector ignored the slider and always waited 600 ms; with press and hold on "No action", the module now gives that detector the slider value. Qira and other stock choices keep Motorola's 600 ms.
+
 ## 1.0
 
 - First release: holding the AI key with its press and hold action set to "No action" opens the Google Wallet pay screen.

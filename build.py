@@ -23,8 +23,8 @@ import zipfile
 from hashlib import sha256
 from pathlib import Path
 
-VERSION_NAME = "1.0"
-VERSION_CODE = 1
+VERSION_NAME = "1.1"
+VERSION_CODE = 2
 PACKAGE = "com.justmlc.aikeywallet"
 ENTRY_CLASS = "com.justmlc.aikeywallet.Hook"
 MIN_SDK = 34

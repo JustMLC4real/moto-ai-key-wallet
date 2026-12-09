@@ -36,6 +36,9 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage;
  * for single and double presses. An intent: URI written to
  * tap_app_quick_press_hold is launched the same way, so other targets work too.
  *
+ * How long the key has to be held follows the "Press and hold duration" slider
+ * in Motorola's AI key settings; see hookHoldDuration().
+ *
  * On the lock screen the target is not opened straight away. Wallet would ask to
  * dismiss the keyguard itself, and ask again a second later; that second request
  * replaces the fingerprint prompt with the PIN screen before you can touch the
@@ -52,6 +55,11 @@ public final class Hook implements IXposedHookLoadPackage {
 
     private static final String MANAGER_CLASS =
             "com.motorola.server.policy.mykey.MykeyGestureManager";
+    private static final String AI_KEY_RULE_CLASS =
+            "com.motorola.server.policy.mykey.FwkKeyGestureHandler$AssistKeyRule";
+    private static final String BASE_RULE_CLASS =
+            "com.motorola.server.policy.mykey.FwkMotoSingleKeyGestureDetector$SingleKeyRule";
+    private static final String POLICY_CLASS = "com.android.server.policy.WindowManagerPolicy";
     private static final String ACTION_LONG_PRESS = "action_long_press";
     private static final String SETTING_KEY = "tap_app_quick_press_hold";
     private static final String NO_ACTION = "0";
@@ -95,7 +103,104 @@ public final class Hook implements IXposedHookLoadPackage {
         XposedBridge.hookMethod(doPressAction, new LongPressHook());
         log("Hooked " + MANAGER_CLASS + "#doPressAction. AI key long press with "
                 + "\"No action\" opens the Wallet pay screen.");
+        hookHoldDuration(lpparam.classLoader);
         hookGoingToSleep(lpparam.classLoader);
+    }
+
+    /**
+     * Two detectors watch the AI key. Android's own (PhoneWindowManager.AssistKeyRule)
+     * reads the "Press and hold duration" slider (quick_button_long_press_duration_ms,
+     * kept in PhoneWindowManager.mLongPressOnAssistTimeoutMs), but never reports a
+     * long press for this key. Motorola's (FwkKeyGestureHandler.AssistKeyRule), the
+     * one that calls doPressAction("action_long_press"), always waits a fixed 600 ms.
+     *
+     * While press and hold opens one of this module's targets, Motorola's rule is
+     * given the slider value as its long press timeout, so the slider sets how long
+     * to hold. No timer is added; Motorola's own timer just gets the user's value.
+     * Qira and every other stock choice keep Motorola's 600 ms. If anything is
+     * missing, the stock 600 ms stays.
+     */
+    private static void hookHoldDuration(ClassLoader classLoader) {
+        final Class<?> aiKeyRule = XposedHelpers.findClassIfExists(AI_KEY_RULE_CLASS, classLoader);
+        Class<?> baseRule = XposedHelpers.findClassIfExists(BASE_RULE_CLASS, classLoader);
+        Method timeout = baseRule == null ? null
+                : XposedHelpers.findMethodExactIfExists(baseRule, "getLongPressTimeoutMs");
+        HoldDuration.init(classLoader);
+        if (aiKeyRule == null || timeout == null || !HoldDuration.available()) {
+            log("Motorola's AI key long press rule not found; holding time stays at Motorola's default.");
+            return;
+        }
+        XposedBridge.hookMethod(timeout, new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                if (!aiKeyRule.isInstance(param.thisObject)) {
+                    return; // another key (PTT and so on)
+                }
+                try {
+                    long slider = HoldDuration.forModuleTarget();
+                    if (slider > 0) {
+                        param.setResult(slider);
+                    }
+                } catch (Throwable t) {
+                    log("Hold duration not applied: " + t);
+                }
+            }
+        });
+        log("Hooked " + BASE_RULE_CLASS + "#getLongPressTimeoutMs. With \"No action\", "
+                + "the press and hold slider sets the AI key holding time.");
+    }
+
+    /** Reads the slider value from PhoneWindowManager, which keeps it up to date. */
+    static final class HoldDuration {
+        /** Motorola's slider runs from 250 to 1000 ms; anything far outside is not trusted. */
+        static final long MIN_MS = 100;
+        static final long MAX_MS = 5000;
+
+        private static Class<?> localServices;
+        private static Class<?> policyInterface;
+        private static boolean warned;
+
+        static void init(ClassLoader classLoader) {
+            localServices = XposedHelpers.findClassIfExists("com.android.server.LocalServices", classLoader);
+            policyInterface = XposedHelpers.findClassIfExists(POLICY_CLASS, classLoader);
+        }
+
+        static boolean available() {
+            return localServices != null && policyInterface != null;
+        }
+
+        /**
+         * Returns the slider value in ms when press and hold is set to a target of
+         * this module, or 0 to keep Motorola's own timeout.
+         */
+        static long forModuleTarget() {
+            Object policy = XposedHelpers.callStaticMethod(localServices, "getService", policyInterface);
+            if (policy == null) {
+                return 0;
+            }
+            Context context = (Context) XposedHelpers.getObjectField(policy, "mContext");
+            String setting = android.provider.Settings.System.getString(context.getContentResolver(), SETTING_KEY);
+            if (chooseTarget(setting) == null) {
+                return 0; // Qira or another stock choice: leave Motorola's timing alone
+            }
+            return sane(XposedHelpers.getLongField(policy, "mLongPressOnAssistTimeoutMs"));
+        }
+
+        static boolean plausible(long ms) {
+            return ms >= MIN_MS && ms <= MAX_MS;
+        }
+
+        /** Returns ms if it is a plausible slider value, else 0 (keep Motorola's default). */
+        static long sane(long ms) {
+            if (plausible(ms)) {
+                return ms;
+            }
+            if (!warned) {
+                warned = true;
+                log("Unexpected press and hold duration " + ms + " ms; using Motorola's default.");
+            }
+            return 0;
+        }
     }
 
     /**

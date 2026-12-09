@@ -12,7 +12,7 @@ Tested on the Motorola Edge 70 Pro (`merc`), Android 17, build A171WMH.44-25, wi
 | Press and hold, set to **Motorola Qira** | Qira | Qira (untouched) |
 | Double press | As set in Motorola's menu | Unchanged |
 
-The module adds no timing of its own. It reacts to Motorola's own long press detection (`FwkKeyGestureHandler`), which uses a fixed 600 ms. The "Press and hold duration" slider in Motorola's AI key settings only changes Android's separate detector in `PhoneWindowManager` (the one that starts Qira), not this one. Measured on the phone: with the slider at 0.25 s and at 1 s, the pay screen request came 0.61 s after the key went down both times.
+How long you hold is set with the **Press and hold duration** slider in Motorola's AI key settings (0.25 to 1 second). Measured on the phone: the pay screen request came 0.25, 0.5, 0.75 and 1.0 s after the key went down at those slider settings, and the pay screen was on screen about 60 ms later. A shorter press does nothing.
 
 - **Unlocked:** the pay screen opens straight away.
 - **On the lock screen:** you get the normal unlock prompt once (fingerprint, face or PIN, no time pressure). The pay screen opens as soon as you are unlocked. Screen off, or 30 seconds without unlocking, cancels it.
@@ -25,6 +25,8 @@ Google only lets you pay from an unlocked phone, so the unlock cannot be skipped
 Motorola's AI key is handled in `system_server` by `com.motorola.server.policy.mykey.MykeyGestureManager`. Its long-press code launches an app only on Japanese models (`isFuji()` or `isJapanCustom()`), where it is used for payment apps such as PayPay, au PAY, Rakuten Pay and d払い. On every other model it logs `not Fuji and not JapanCustom` and does nothing, which is why the menu only offers Qira or No action for press and hold.
 
 The module hooks `doPressAction(String, Boolean)`. After the stock code ran, it checks that the long press came from the AI key, that the stock code did nothing (not a Japanese model) and that press and hold is set to No action (`tap_app_quick_press_hold = 0`). Only then does it open the pay screen, through Motorola's own `launchSpecialApp()`: the same method the stock code uses for single and double presses.
+
+Two detectors watch the AI key. Android's `PhoneWindowManager` reads the duration slider (`quick_button_long_press_duration_ms`) but never reports a long press for this key; Motorola's `FwkKeyGestureHandler`, which calls `doPressAction`, ignores the slider and always waits 600 ms. While press and hold is set to No action, the module hooks `FwkMotoSingleKeyGestureDetector$SingleKeyRule#getLongPressTimeoutMs()` for the AI key rule and returns the slider value, so Motorola's own timer uses it. No extra timer is added. With Qira or another stock choice, Motorola's 600 ms stays.
 
 On the lock screen it does not open Wallet directly. Wallet's pay screen asks to dismiss the keyguard itself and asks again a second later; the second request swaps the fingerprint prompt for the PIN screen before you can touch the sensor. The module instead asks the window manager to dismiss the keyguard once and opens the pay screen after `ACTION_USER_PRESENT`.
 
