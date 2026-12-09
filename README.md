@@ -10,7 +10,8 @@ Tested on the Motorola Edge 70 Pro (`merc`), Android 17, build A171WMH.44-25, wi
 | --- | --- | --- |
 | Press and hold, set to **No action** | Nothing | Google Wallet pay screen: your default card, ready to hold against the terminal |
 | Press and hold, set to **Motorola Qira** | Qira | Qira (untouched) |
-| Single and double press | As set in Motorola's menu | Unchanged |
+
+The press and hold time is the one you set with the slider in Motorola's AI key settings.
 
 - **Unlocked:** the pay screen opens straight away.
 - **On the lock screen:** you get the normal unlock prompt once (fingerprint, face or PIN, no time pressure). The pay screen opens as soon as you are unlocked. Screen off, or 30 seconds without unlocking, cancels it.
